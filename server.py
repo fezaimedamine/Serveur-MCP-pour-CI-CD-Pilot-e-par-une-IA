@@ -128,47 +128,47 @@ async def get_github_pipeline_status(
         }
 
 @mcp.tool()
-async def get_logs_(repo:str , owner:str ,  run_id:str, jobs:list , status:str, errors:int , token: str = None) -> dict:
-    logs_url = f"https://api.github.com/repos/{owner}/{repo}/actions/runs/{run_id}/logs"
+async def get_logs_and_context(repo:str , owner:str ,  run_id:str, jobs:list , status:str, errors:int , token: str = None) -> dict:
     headers = {"Authorization": f"token {token}"}
     result = {}
-    try:
-        async with httpx.AsyncClient() as client:
-            response = await client.get(logs_url, headers=headers)
-            response.raise_for_status()
-            zip_data = zipfile.ZipFile(io.BytesIO(response.content))
-            for name in zip_data.namelist():
-                if name.endswith(".txt"):
-                    job_name = name.replace(".txt", "")
-                    content = zip_data.read(name).decode("utf-8", errors="ignore")
-                    result[job_name] = {
-                        "raw": content,
-                        "errors": []
-                    }
-                    # Détection simple d’erreurs
-                    for match in re.finditer(r'File "(.*?)", line (\d+)', content):
-                        file_path = match.group(1)
-                        line_num = int(match.group(2))
-                        error_line = get_error_line_around(content, match.end())
+    for job in jobs:
+        logs_url = f"https://api.github.com/repos/{owner}/{repo}/actions/jobs/{job["job_id"]}/logs"
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(logs_url, headers=headers)
+                response.raise_for_status()
+                zip_data = zipfile.ZipFile(io.BytesIO(response.content))
+                for name in zip_data.namelist():
+                    if name.endswith(".txt"):
+                        job_name = name.replace(".txt", "")
+                        content = zip_data.read(name).decode("utf-8", errors="ignore")
+                        result[job_name] = {
+                            "raw": content,
+                            "errors": []
+                        }
+                        # Détection simple d’erreurs
+                        for match in re.finditer(r'File "(.*?)", line (\d+)', content):
+                            file_path = match.group(1)
+                            line_num = int(match.group(2))
+                            error_line = get_error_line_around(content, match.end())
 
-                        try:
-                            with open(file_path, "r", encoding="utf-8") as f:
-                                code_lines = f.readlines()
-                                start = max(0, line_num - 3)
-                                end = min(len(code_lines), line_num + 2)
-                                context = [line.strip() for line in code_lines[start:end]]
-                        except FileNotFoundError:
-                            context = []
+                            try:
+                                with open(file_path, "r", encoding="utf-8") as f:
+                                    code_lines = f.readlines()
+                                    start = max(0, line_num - 3)
+                                    end = min(len(code_lines), line_num + 2)
+                                    context = [line.strip() for line in code_lines[start:end]]
+                            except FileNotFoundError:
+                                context = []
+                            result[job_name]["errors"].append({
+                                "file": file_path,
+                                "line": line_num,
+                                "message": error_line,
+                                "code_context": context
+                            })
 
-                        result[job_name]["errors"].append({
-                            "file": file_path,
-                            "line": line_num,
-                            "message": error_line,
-                            "code_context": context
-                        })
-
-    except Exception as e:
-        return {"logs": None, "error": str(e)}
+        except Exception as e:
+            return {"logs": None, "error": str(e)}
 
     return {"logs": result}
 
