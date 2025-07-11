@@ -5,7 +5,9 @@ import base64
 import asyncio
 from typing import Dict, List, Optional
 
+from openai import OpenAI
 mcp = FastMCP("ci_cd")
+client = OpenAI()
 
 # Configuration
 MAX_FILE_SIZE = 1024 * 1024  # 1MB
@@ -131,79 +133,12 @@ async def get_github_job_status(
             "error_details": str(e)
         }
 
-@mcp.tool()
-async def get_logs_and_context(
-    repo: str,
-    owner: str,
-    run_id: str,
-    job_id: str,
-    workflow_id: str,
-    status: str,
-    job_name: str = None,
-    token: str = None,
-    ref: str = "main"
-) -> dict:
-    """
-    Récupère les logs d'un job et extrait les erreurs avec leur contexte de code.
-    Version améliorée avec support multi-langages et gestion d'erreurs robuste.
-    """
-    if not token:
-        return {"error": "GitHub token is required", "logs": None}
-
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/vnd.github.v3+json"
-    }
-
-    logs_url = f"https://api.github.com/repos/{owner}/{repo}/actions/jobs/{job_id}/logs"
-    result = {}
-
-    try:
-        # Récupération des logs
-        response = await make_github_request(logs_url, headers)
-        content = response.text
-        result["raw"] = content
-        result["errors"] = []
-        result["job_info"] = {
-            "job_id": job_id,
-            "name": job_name,
-            "status": status,
-            "run_id": run_id,
-            "workflow_id": workflow_id
-        }
-        # Extraction des erreurs pour tous les types de jobs
-        await extract_errors_from_logs(content, result, owner, repo, ref, headers)
-
-        # Analyse spécifique selon le type de job
-        if job_name:
-            job_type = determine_job_type(job_name)
-            result["job_type"] = job_type
-            result["specific_analysis"] = analyze_job_specific_errors(content, job_type)
-        # Statistiques générales
-        result["log_stats"] = {
-            "total_lines": len(content.splitlines()),
-            "error_count": content.lower().count('error'),
-            "warning_count": content.lower().count('warning'),
-            "size_bytes": len(content)
-        }
-
-    except Exception as e:
-        return {
-            "job_id": job_id,
-            "logs": None,
-            "error": str(e),
-            "status": "error"
-        }
-
-    return {"logs": result}
-
 async def extract_errors_from_logs(content: str, result: dict, owner: str, repo: str, ref: str, headers: dict):
     """Extrait les erreurs des logs avec contexte de code"""
     
     # Essayer tous les patterns d'erreurs
     for language, pattern in ERROR_PATTERNS.items():
         matches = re.finditer(pattern, content, re.MULTILINE)
-        
         for match in matches:
             groups = match.groups()
             if len(groups) >= 2:
@@ -329,3 +264,93 @@ def get_error_line_around(text: str, start_index: int) -> str:
                 return line_stripped
     
     return "Unknown error"
+
+def get_summary_error(content: str) -> str:
+    """
+    Retourne un résumé des erreurs trouvées dans le contenu.
+    Utilise OpenAI pour générer un résumé.
+    """
+    try:
+        response=client.chat.completions.create(
+            model="gpt-4",
+            messages=[
+                {"role": "system", "content": "You are a helpful assistant for summerazing logs errors."},
+                {"role": "user", "content": f"Summeraze the following logs for errors and context:\n\n{content}"}
+            ],
+            max_tokens=1500,
+            temperature=0.5
+        )
+        
+        return response.choices[0].message.content.strip()
+    except Exception as e:
+        return f"Error generating summary: {str(e)}"
+
+@mcp.tool()
+async def get_logs_and_context(
+    repo: str,
+    owner: str,
+    run_id: str,
+    job_id: str,
+    workflow_id: str,
+    status: str,
+    job_name: str = None,
+    token: str = None,
+    ref: str = "main"
+) -> dict:
+    """
+    Récupère les logs d'un job et extrait les erreurs avec leur contexte de code.
+    Version améliorée avec support multi-langages et gestion d'erreurs robuste.
+    """
+    if not token:
+        return {"error": "GitHub token is required", "logs": None}
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github.v3+json"
+    }
+
+    logs_url = f"https://api.github.com/repos/{owner}/{repo}/actions/jobs/{job_id}/logs"
+    result = {}
+
+    try:
+        # Récupération des logs
+        response = await make_github_request(logs_url, headers)
+        content = response.text
+        result["raw"] = content
+        result["summary"] = get_summary_error(content)
+        result["errors"] = []
+        result["job_info"] = {
+            "job_id": job_id,
+            "name": job_name,
+            "status": status,
+            "run_id": run_id,
+            "workflow_id": workflow_id
+        }
+
+        # Analyse spécifique selon le type de job
+        if job_name:
+            job_type = determine_job_type(job_name)
+            #c'est une optimisation du process pour chercher du context juste aux cas buil or test
+            if job_type=="build" or job_type=="test":
+                await extract_errors_from_logs(content, result, owner, repo, ref, headers)
+
+            result["job_type"] = job_type
+            result["specific_analysis"] = analyze_job_specific_errors(content, job_type)
+        # Statistiques générales
+        result["log_stats"] = {
+            "total_lines": len(content.splitlines()),
+            "error_count": content.lower().count('error'),
+            "warning_count": content.lower().count('warning'),
+            "size_bytes": len(content)
+        }
+
+    except Exception as e:
+        return {
+            "job_id": job_id,
+            "logs": None,
+            "error": str(e),
+            "status": "error"
+        }
+
+    return {"logs": result}
+
