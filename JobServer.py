@@ -171,7 +171,6 @@ async def get_logs_and_context(
             "run_id": run_id,
             "workflow_id": workflow_id
         }
-
         # Extraction des erreurs pour tous les types de jobs
         await extract_errors_from_logs(content, result, owner, repo, ref, headers)
 
@@ -180,7 +179,6 @@ async def get_logs_and_context(
             job_type = determine_job_type(job_name)
             result["job_type"] = job_type
             result["specific_analysis"] = analyze_job_specific_errors(content, job_type)
-
         # Statistiques générales
         result["log_stats"] = {
             "total_lines": len(content.splitlines()),
@@ -209,7 +207,6 @@ async def extract_errors_from_logs(content: str, result: dict, owner: str, repo:
         for match in matches:
             groups = match.groups()
             if len(groups) >= 2:
-                # Extraction du nom de fichier et numéro de ligne
                 if language == 'python':
                     file_path = groups[0]
                     line_num = int(groups[1])
@@ -219,14 +216,10 @@ async def extract_errors_from_logs(content: str, result: dict, owner: str, repo:
                 else:
                     continue
 
-                # Extraction du message d'erreur
                 error_line = get_error_line_around(content, match.end())
-                
-                # Récupération du contexte de code
                 context = await get_file_context_from_github(
                     owner, repo, file_path, line_num, ref, headers
                 )
-                
                 result["errors"].append({
                     "file": file_path,
                     "line": line_num,
@@ -241,7 +234,6 @@ def determine_job_type(job_name: str) -> str:
         return "unknown"
     
     name_lower = job_name.lower()
-    
     if any(keyword in name_lower for keyword in ['build', 'compile', 'make']):
         return "build"
     elif any(keyword in name_lower for keyword in ['test', 'spec', 'pytest', 'junit']):
@@ -288,7 +280,7 @@ async def get_file_context_from_github(
     line_num: int, 
     ref: str, 
     headers: dict,
-    context_lines: int = 3
+    context_lines: int = 6
 ) -> List[str]:
     """Récupère le contexte de code depuis GitHub"""
     try:
@@ -303,16 +295,13 @@ async def get_file_context_from_github(
         if file_data.get("encoding") == "base64":
             decoded = base64.b64decode(file_data["content"]).decode("utf-8", errors="ignore")
             code_lines = decoded.splitlines()
-            
             # Extraction du contexte autour de la ligne d'erreur
             start = max(0, line_num - context_lines - 1)
             end = min(len(code_lines), line_num + context_lines)
-            
             context = []
             for i in range(start, end):
                 prefix = ">>> " if i == line_num - 1 else "    "
                 context.append(f"{prefix}{i+1}: {code_lines[i]}")
-            
             return context
         else:
             return ["Could not decode file content"]
