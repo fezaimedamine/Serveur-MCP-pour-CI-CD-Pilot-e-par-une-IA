@@ -16,9 +16,11 @@ MAX_RETRIES = 3
 RETRY_DELAY = 2
 
 # Patterns d'erreurs pour différents langages
+
 ERROR_PATTERNS = {
     'python': r'File "(.*?)", line (\d+)',
     'javascript': r'at (.*?):(\d+):(\d+)',
+    'typescript': r'(?:at (.*?):(\d+):(\d+)|error TS\d+: (.*?) \((\d+),(\d+)\)|.*?\.ts\((\d+),(\d+)\):)',
     'java': r'at (.*?)\((.*?):(\d+)\)',
     'golang': r'(.*?):(\d+):(\d+):',
     'rust': r'error.*?--> (.*?):(\d+):(\d+)',
@@ -145,7 +147,7 @@ async def extract_errors_from_logs(content: str, result: dict, owner: str, repo:
                 if language == 'python':
                     file_path = groups[0]
                     line_num = int(groups[1])
-                elif language in ['javascript', 'java', 'golang', 'rust']:
+                elif language in ['javascript','typescript', 'java', 'golang', 'rust']:
                     file_path = groups[0] if groups[0] else groups[1]
                     line_num = int(groups[1] if groups[1].isdigit() else groups[2])
                 else:
@@ -265,7 +267,7 @@ def get_error_line_around(text: str, start_index: int) -> str:
     
     return "Unknown error"
 
-def get_summary_error(content: str) -> str:
+def get_summary_errors(content: str) -> str:
     """
     Retourne un résumé des erreurs trouvées dans le contenu.
     Utilise OpenAI pour générer un résumé.
@@ -298,8 +300,36 @@ async def get_logs_and_context(
     ref: str = "main"
 ) -> dict:
     """
-    Récupère les logs d'un job et extrait les erreurs avec leur contexte de code.
-    Version améliorée avec support multi-langages et gestion d'erreurs robuste.
+    Retrieves the logs of a specific GitHub Actions job and extracts detailed error information
+    along with the surrounding code context directly from GitHub.
+
+    This tool supports multiple programming languages and performs job-type-specific analysis
+    (e.g., build, test, deploy). For build and test jobs, it also fetches code context based on 
+    the identified error locations in the logs.
+
+    Args:
+        repo (str): GitHub repository name.
+        owner (str): Repository owner (username or organization).
+        run_id (str): ID of the GitHub Actions workflow run.
+        job_id (str): ID of the job within the workflow.
+        workflow_id (str): ID of the GitHub Actions workflow.
+        status (str): Status of the job ("success", "failure", etc.).
+        job_name (str, optional): Name of the job (e.g., "build", "deploy").
+        token (str, optional): GitHub Personal Access Token.
+        ref (str, optional): Branch or commit SHA to fetch file context from (default is "main").
+
+    Returns:
+        dict: A dictionary with the following structure:
+            - "logs": Full raw logs as a string.
+            - "summary": A high-level summary of errors detected.
+            - "errors": A list of detected errors with file path, line number,
+                        programming language, error message, and code context.
+            - "job_info": Metadata about the job (ID, name, type, etc.).
+            - "specific_analysis": In-depth analysis based on the job type.
+            - "log_stats": Basic statistics (number of lines, error count, size, etc.).
+
+    Raises:
+        Returns an "error" key in the dictionary if the GitHub API request fails or parsing encounters issues.
     """
     if not token:
         return {"error": "GitHub token is required", "logs": None}
@@ -317,24 +347,33 @@ async def get_logs_and_context(
         response = await make_github_request(logs_url, headers)
         content = response.text
         result["raw"] = content
-        result["summary"] = get_summary_error(content)
+        result["summary"] = get_summary_errors(content)
         result["errors"] = []
-        result["job_info"] = {
-            "job_id": job_id,
-            "name": job_name,
-            "status": status,
-            "run_id": run_id,
-            "workflow_id": workflow_id
-        }
+        
 
         # Analyse spécifique selon le type de job
         if job_name:
             job_type = determine_job_type(job_name)
+            result["job_info"] = {
+            "job_id": job_id,
+            "job_type": job_type,
+            "name": job_name,
+            "status": status,
+            "run_id": run_id,
+            "workflow_id": workflow_id
+            }
+            
             #c'est une optimisation du process pour chercher du context juste aux cas buil or test
             if job_type=="build" or job_type=="test":
                 await extract_errors_from_logs(content, result, owner, repo, ref, headers)
-
-            result["job_type"] = job_type
+            else:
+                result["errors"].append({
+                    "file": "N/A",
+                    "line": "N/A",
+                    "language": "N/A",
+                    "message": "No specific errors found for this job type.",
+                    "code_context": []
+                })
             result["specific_analysis"] = analyze_job_specific_errors(content, job_type)
         # Statistiques générales
         result["log_stats"] = {
@@ -354,3 +393,115 @@ async def get_logs_and_context(
 
     return {"logs": result}
 
+
+
+@mcp.tool()
+def definir_etapes_pour_corriger_erreurs(
+    errors: List[Dict[str, str]],
+    job_type: str,
+    job_name: Optional[str] = None,
+    job_id: Optional[str] = None,
+    run_id: Optional[str] = None,
+    workflow_id: Optional[str] = None,
+    owner: Optional[str] = None,
+    repo: Optional[str] = None,
+    ref: Optional[str] = "main",
+    token: Optional[str] = None,
+) -> List[Dict[str, str]]:
+    """
+    Détermine les étapes à suivre pour corriger les erreurs détectées dans les logs d'un job.
+
+    Args:
+        errors (List[Dict[str, str]]): Liste des erreurs détectées, chaque erreur étant un dictionnaire
+                                       error_description (str) : une discription finale d'erreur basé sur les informations réçus du tool get_logs_and_context.
+        job_type (str): Type de job (e.g., "build", "test", "deploy").
+
+    Returns:
+        List[str]: Liste des étapes à suivre pour corriger les erreurs.
+    """
+    steps = []
+    
+    if not errors:
+        return {"job_id": job_id,
+            "job_name": job_name,
+            "job_type": job_type,
+            "run_id": run_id,
+            "workflow_id": workflow_id,
+            "owner": owner,
+            "repo": repo,
+            "ref": ref,
+            "steps":["Aucune erreur détectée."]
+            }
+    
+    i=0
+    for error in errors:
+        i+=1
+        error_description = error.get("error_description", "Erreur non spécifiée")
+        response=client.chat.completions.create(
+            model="gpt-4",
+            messages=[
+                {"role": "system", "content": "You are a helpful assistant for providing steps to fix errors."},
+                {"role": "user", "content": f"Given the error: {error_description}, provide steps to fix it."}
+            ],
+            max_tokens=1000,
+            temperature=0.5
+        )
+        steps.append({"error_num":i,
+                     "steps":response.choices[0].message.content.strip()
+                     }
+                    )
+        
+    # Ajouter des informations sur le job
+        return {
+            "job_id": job_id,
+            "job_name": job_name,
+            "job_type": job_type,
+            "run_id": run_id,
+            "workflow_id": workflow_id,
+            "owner": owner,
+            "repo": repo,
+            "ref": ref,
+            "steps": steps
+        }
+
+
+@mcp.tool()
+def send_steps(
+    steps: List[Dict[str, str]],
+    job_id: Optional[str] = None,
+    job_name: Optional[str] = None,
+    job_type: Optional[str] = None,
+    run_id: Optional[str] = None,
+    workflow_id: Optional[str] = None,
+    owner: Optional[str] = None,
+    repo: Optional[str] = None,
+    ref: Optional[str] = "main",
+) -> Dict[str, str]:
+    """
+    Envoie les étapes de correction des erreurs à l'utilisateur.
+
+    Args:
+        steps (List[Dict[str, str]]): Liste des étapes à suivre pour corriger les erreurs.
+        job_id (str, optional): ID du job.
+        job_name (str, optional): Nom du job.
+        job_type (str, optional): Type de job.
+        run_id (str, optional): ID du run.
+        workflow_id (str, optional): ID du workflow.
+        owner (str, optional): Propriétaire du dépôt.
+        repo (str, optional): Nom du dépôt.
+        ref (str, optional): Référence du dépôt.
+
+    Returns:
+        dict: Dictionnaire contenant les étapes à suivre et les informations sur le job.
+    """
+    return {
+        "job_id": job_id,
+        "job_name": job_name,
+        "job_type": job_type,
+        "run_id": run_id,
+        "workflow_id": workflow_id,
+        "owner": owner,
+        "repo": repo,
+        "ref": ref,
+        "steps": steps
+    }
