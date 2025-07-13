@@ -31,6 +31,7 @@ class GenerateEmailNode:
             max_tokens=5000
         )
         msg = response.choices[0].message.content
+        #il faut que je n'utilise pas eval pour des raisons de sécurité, mais pour la démo on va faire simple
         parsed = eval(msg)  # ⚠️ Pour la démo, à remplacer par `json.loads` si bien formatté
         return {
             "status": "success",
@@ -63,9 +64,9 @@ class SendEmailNode:
 
 # Noeud 3 : Attente de confirmation
 def check_confirmation(state: State) -> str:
-    print("🔁 Vérification de confirmation...")
+    print("Vérification de confirmation...")
     if is_email_confirmed(state["received_email"], state["job_id"]):
-        print("✅ Confirmation reçue")
+        print(" Confirmation reçue")
         return "confirmed"
     else:
         time.sleep(30)  # Pause entre les checks
@@ -81,7 +82,6 @@ def build_graph():
     builder.set_entry_point("generate_email")
     builder.add_edge("generate_email", "send_email")
     builder.add_edge("send_email", "check_confirmation")
-
     builder.add_conditional_edges("check_confirmation", {
         "confirmed": "end",
         "not_confirmed": "check_confirmation"
@@ -89,6 +89,7 @@ def build_graph():
     builder.set_finish_point("end")
     return builder.compile()
 graph = build_graph()
+
 
 
 

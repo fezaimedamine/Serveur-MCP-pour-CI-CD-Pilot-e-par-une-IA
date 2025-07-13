@@ -15,7 +15,6 @@ def gmail_send_message(send_email, received_email, object_mail, body, job_id, wo
     message["To"] = received_email
     message["From"] = send_email
     message["Subject"] = object_mail
-
     encoded_message = base64.urlsafe_b64encode(message.as_bytes()).decode()
     send_message = (
         service.users()
