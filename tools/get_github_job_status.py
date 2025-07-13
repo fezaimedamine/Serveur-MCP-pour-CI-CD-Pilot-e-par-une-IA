@@ -1,19 +1,7 @@
-
 import httpx
-from mcp.server.fastmcp import FastMCP
-import zipfile, io, re, os
-import base64
-import asyncio
-from typing import Dict, List, Optional
-
-from email.message import EmailMessage
-
-import google.auth
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
+import os
 from ..shared.github_request import make_github_request
 from ..main import mcp
-
 # Configuration
 MAX_FILE_SIZE = 1024 * 1024  # 1MB
 API_TIMEOUT = 30.0

@@ -526,6 +526,7 @@ def send_steps_and_recieved_conformation(
             "email_body": ""
             }
             output_state = graph.run(input_state)
+
             return {
                 "job_id": job_id,
                 "job_name": job_name,
@@ -550,4 +551,61 @@ def send_steps_and_recieved_conformation(
             "status": "invalid_parameters"
         }
 
+    
+
+@mcp.tool()
+def fix_errors(
+    coorection:str,
+    job_id: Optional[str] = None,
+    run_id: Optional[str] = None,
+    workflow_id: Optional[str] = None,
+    owner: Optional[str] = None,
+    repo: Optional[str] = None,
+    ref: Optional[str] = "main",
+    token: Optional[str] = None,
+
+)-> Dict[str, str]:
+    """
+    Corrige les erreurs détectées dans les logs d'un job.
+
+    Args:
+        coorection (str): Correction à appliquer.
+        job_id (str, optional): ID du job.
+        run_id (str, optional): ID du run.
+        workflow_id (str, optional): ID du workflow.
+        owner (str, optional): Propriétaire du dépôt.
+        repo (str, optional): Nom du dépôt.
+        ref (str, optional): Référence du dépôt.
+
+    Returns:
+        dict: Dictionnaire contenant le statut de la correction et les informations sur le job.
+    """
+    if not token:
+        return {"error": "GitHub token is required", "status": "invalid_token"}
+    
+    # Ici vous pouvez implémenter la logique pour appliquer la correction
+    # Par exemple, envoyer une requête à l'API GitHub pour mettre à jour un fichier
+
+    
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github.v3+json"
+    }
+
+
+    try:
+        # Exemple de mise à jour d'un fichier avec la correction
+        pass 
+    
+    except Exception as e:
+        return {
+            "job_id": job_id,
+            "run_id": run_id,
+            "workflow_id": workflow_id,
+            "owner": owner,
+            "repo": repo,
+            "ref": ref,
+            "status": "error",
+            "error_details": str(e)
+        }
     

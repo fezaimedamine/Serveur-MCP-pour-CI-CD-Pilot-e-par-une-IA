@@ -1,18 +1,5 @@
 
-import httpx
-from mcp.server.fastmcp import FastMCP
-import zipfile, io, re, os
-import base64
-import asyncio
 from typing import Dict, List, Optional
-
-from email.message import EmailMessage
-
-import google.auth
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
-from ..shared.github_request import make_github_request
-from openai import OpenAI
 from ..main import client
 from ..main import mcp
 
