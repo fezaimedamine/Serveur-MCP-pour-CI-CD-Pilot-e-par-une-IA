@@ -1,0 +1,27 @@
+# Empêche d'inclure les variables sensibles
+.env
+
+# Fichiers temporaires Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Venv / environnement virtuel
+venv/
+.env/
+.venv/
+
+# IDE / éditeurs
+.vscode/
+.idea/
+
+# Jupyter notebooks cachés
+.ipynb_checkpoints/
+
+# Logs
+*.log
+
+# Build / dist
+build/
+dist/
+*.egg-info/
