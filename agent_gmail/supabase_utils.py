@@ -11,7 +11,8 @@ def insert_confirmation_record(email, job_id, workflow_id, run_id, is_confirmed=
         "job_id": job_id,
         "workflow_id": workflow_id,
         "run_id": run_id,
-        "is_confirmed": is_confirmed
+        "is_confirmed": is_confirmed,
+        "created_at": "now()"
     }).execute()
 
 def is_email_confirmed(email, job_id):

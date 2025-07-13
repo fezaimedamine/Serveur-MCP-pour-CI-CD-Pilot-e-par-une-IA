@@ -12,6 +12,8 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
 from openai import OpenAI
+from .agent_gmail.agent_email import graph
+
 mcp = FastMCP("ci_cd")
 client = OpenAI()
 
@@ -470,50 +472,6 @@ def definir_etapes_pour_corriger_erreurs(
             "steps": steps
         }
 
-
-#un agent ia qui permet d'envoyer des emails au developpeurs pour les aider à corriger les erreurs 
-def gmail_send_message(send_email: str, received_email: str, object_mail:str , body: str) -> dict:
-  """send an email message
-  Print the returned  message id
-  Returns: Message object, including message id
-
-  Load pre-authorized user credentials from the environment.
-  TODO(developer) - See https://developers.google.com/identity
-  for guides on implementing OAuth2 for the application.
-  """
-  creds, _ = google.auth.default()
-
-  try:
-
-    # Build the service
-    service = build("gmail", "v1", credentials=creds)
-    message = EmailMessage()
-
-    message.set_content(body)
-
-    message["To"] = received_email
-    message["From"] = send_email
-    message["Subject"] = object_mail
-
-    # encoded message
-    encoded_message = base64.urlsafe_b64encode(message.as_bytes()).decode()
-
-    create_message = {"raw": encoded_message}
-    # pylint: disable=E1101
-    send_message = (
-        service.users()
-        .messages()
-        .send(userId="me", body=create_message)
-        .execute()
-    )
-    print(f'Message Id: {send_message["id"]}')
-  except HttpError as error:
-    print(f"An error occurred: {error}")
-    send_message = None
-  return send_message
-
-
-
 @mcp.tool()
 def send_steps_and_recieved_conformation(
     steps: List[Dict[str, str]],
@@ -556,41 +514,40 @@ def send_steps_and_recieved_conformation(
     #je veux créer un agent ia qui permet d'envoyer des emails au developpeurs pour les aider à corriger les erreur 
     if send_email and received_email:
         #je veux créer un graphe avec langgraph pour créer un agent qui envoie des emails et recevoir la confirmation d'une réception
+        try:
+            input_state = {
+            "steps": steps,
+            "send_email": send_email,
+            "received_email": received_email,
+            "job_id": job_id or "",
+            "workflow_id": workflow_id or "",
+            "run_id": run_id or "",
+            "object_mail": "",
+            "email_body": ""
+            }
+            output_state = graph.run(input_state)
+            return {
+                "job_id": job_id,
+                "job_name": job_name,
+                "job_type": job_type,
+                "run_id": run_id,
+                "workflow_id": workflow_id,
+                "owner": owner,
+                "repo": repo,
+                "ref": ref,
+                "steps": steps,
+                "output": output_state
+            }
+        except Exception as e:
+            return {
+                "error": str(e),
+                "status": "error"
+            }
 
-        def create_email_body(state: Dict[str, str]) -> str:
-            """Crée le corps de l'email à partir des étapes"""
-            try:
-                #je veux un agent ia qui permet d'envoyer des emails au developpeurs pour les aider à corriger les erreur
-                responce=client.chat.completions.create(
-                model="gpt-4",
-                messages=[
-                    {"role": "system", "content": "You are a helpful assistant for sending emails for developpers."},
-                    {"role": "user", "content": "create an email object and email body for the following steps to fix errors in a job:"
-                    "this email must be to show for fixing errors in a job."
-                    "{steps}"
-                    }
-                ],
-                max_tokens=5000,
-                temperature=0.5
-                )
+    else:
+        return {
+            "error": "send_email and received_email are required",
+            "status": "invalid_parameters"
+        }
 
-                
-            except Exception as e:
-                return {"error": f"Failed to send email: {str(e)}", "status": "email_error"} 
-
-            
-
-
-        
-
-    return {
-        "job_id": job_id,
-        "job_name": job_name,
-        "job_type": job_type,
-        "run_id": run_id,
-        "workflow_id": workflow_id,
-        "owner": owner,
-        "repo": repo,
-        "ref": ref,
-        "steps": steps
-    }
+    
