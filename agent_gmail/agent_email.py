@@ -2,6 +2,7 @@ from langgraph.graph import StateGraph
 from typing import List, Dict, Optional, TypedDict
 import time
 from openai import OpenAI
+from pydantic import BaseModel
 from gmail_utils import gmail_send_message
 from supabase_utils import insert_confirmation_record, is_email_confirmed
 
@@ -16,8 +17,13 @@ class State(TypedDict):
     received_email: str
     steps: List[Dict[str, str]]
 
+
+class gpt_responce(BaseModel):
+        object_mail: Optional[str]
+        email_body: Optional[str]
 # Noeud 1 : Génération de mail avec GPT
 class GenerateEmailNode:
+    
     def __init__(self, state: State):
         self.steps = state["steps"]
 
@@ -25,19 +31,32 @@ class GenerateEmailNode:
         response = client.chat.completions.create(
             model="gpt-4",
             messages=[
-                {"role": "system", "content": "Tu es un assistant pour envoyer des emails techniques."},
+                {"role": "system", "content": "Tu es un assistant pour envoyer des emails techniques. Réponds UNIQUEMENT en JSON valide, sans markdown ni texte supplémentaire."},
                 {"role": "user", "content": f"Génère un objet et un corps d'email en JSON avec les clés 'object_mail' et 'email_body' à partir de ces étapes : {self.steps}"}
             ],
+            temperature=0.5,
+            text_format=gpt_responce,
             max_tokens=5000
         )
         msg = response.choices[0].message.content
-        #il faut que je n'utilise pas eval pour des raisons de sécurité, mais pour la démo on va faire simple
-        parsed = eval(msg)  # ⚠️ Pour la démo, à remplacer par `json.loads` si bien formatté
-        return {
+        try:
+            parsed =msg.output_parsed
+            if not isinstance(parsed, gpt_responce):
+                raise ValueError("La réponse n'est pas au format attendu.")
+            return {
             "status": "success",
             "object_mail": parsed["object_mail"],
             "email_body": parsed["email_body"]
         }
+        except Exception as e:
+            return {
+                "status": "error",
+                "object_mail": None,
+                "email_body": None,
+                "error_details": str(e)
+            }
+
+        
 
 # Noeud 2 : Envoi et enregistrement
 class SendEmailNode:
