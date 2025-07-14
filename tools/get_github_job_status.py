@@ -72,7 +72,7 @@ async def get_github_job_status(
     url = f"https://api.github.com/repos/{owner}/{repo}/actions/jobs/{job_id}"
     
     try:
-        response = await make_github_request(url, headers)
+        response = await make_github_request("GET",url, headers)
         job_data = response.json()
         
         job_details = {

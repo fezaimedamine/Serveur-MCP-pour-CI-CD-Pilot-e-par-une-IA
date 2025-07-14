@@ -27,12 +27,11 @@ ERROR_PATTERNS = {
     'generic': r'(error|Error|ERROR).*?in (.*?) at line (\d+)'
 }
 
-async def make_github_request(url: str, headers: dict) -> httpx.Response:
-    """Effectue une requête GitHub avec retry et gestion d'erreurs"""
+async def make_github_request(method: str, url: str, headers: dict, **kwargs) -> httpx.Response:
     async with httpx.AsyncClient(timeout=API_TIMEOUT) as client:
         for attempt in range(MAX_RETRIES):
             try:
-                response = await client.get(url, headers=headers)
+                response = await client.request(method, url, headers=headers, **kwargs)
                 response.raise_for_status()
                 return response
             except httpx.TimeoutException:
@@ -40,7 +39,7 @@ async def make_github_request(url: str, headers: dict) -> httpx.Response:
                     raise
                 await asyncio.sleep(RETRY_DELAY ** attempt)
             except httpx.HTTPStatusError as e:
-                if e.response.status_code == 429:  # Rate limit
+                if e.response.status_code == 429:
                     if attempt == MAX_RETRIES - 1:
                         raise
                     await asyncio.sleep(RETRY_DELAY ** (attempt + 1))

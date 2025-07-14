@@ -114,7 +114,7 @@ async def get_file_context_from_github(
     """Récupère le contexte de code depuis GitHub"""
     try:
         file_url = f"https://api.github.com/repos/{owner}/{repo}/contents/{file_path}?ref={ref}"
-        response = await make_github_request(file_url, headers)
+        response = await make_github_request("GET",file_url, headers)
         file_data = response.json()
 
         # Vérification de la taille du fichier
@@ -236,7 +236,7 @@ async def get_logs_and_context(
 
     try:
         # Récupération des logs
-        response = await make_github_request(logs_url, headers)
+        response = await make_github_request("GET",logs_url, headers)
         content = response.text
         result["raw"] = content
         result["summary"] = get_summary_errors(content)
