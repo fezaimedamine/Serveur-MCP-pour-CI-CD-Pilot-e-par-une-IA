@@ -1,11 +1,9 @@
 import asyncio
-from typing import Dict, List, Optional, TypedDict, Union
-from pydantic import BaseModel
-from ..main import client, mcp
-from ..shared.github_request import make_github_request
 import base64
 import json
-import re
+from typing import Dict, List, Optional, TypedDict, Union
+from ..main import client, mcp
+from ..shared.github_request import make_github_request
 
 
 class FileOperation(TypedDict):
@@ -14,7 +12,7 @@ class FileOperation(TypedDict):
     line_number: Optional[int]
     code_to_modify: Optional[str]
     new_code: Optional[str]
-    position: Optional[str]  # "before", "after", "replace" for add operation
+    position: Optional[str]  # "before", "after", "replace" for add
 
 
 class NewFileOperation(TypedDict):
@@ -23,49 +21,49 @@ class NewFileOperation(TypedDict):
     content: str
 
 
+def encode_content(content: str) -> str:
+    """Encodes a string in base64"""
+    return base64.b64encode(content.encode("utf-8")).decode("utf-8")
+
+
 async def get_file_content(owner: str, repo: str, path: str, ref: str, headers: dict) -> Optional[str]:
-    """Retrieves the complete content of a file from GitHub"""
     url = f"https://api.github.com/repos/{owner}/{repo}/contents/{path}?ref={ref}"
     response = await make_github_request("GET", url, headers=headers)
-    
+
     if response.status_code == 200:
         file_data = response.json()
         if file_data.get("type") == "file":
-            # Decode base64 content
             content = base64.b64decode(file_data["content"]).decode("utf-8")
             return content, file_data.get("sha")
     return None, None
 
 
 def apply_file_modifications(content: str, operations: List[FileOperation]) -> str:
-    """Applies intelligent modifications to file content"""
+    """Modifies the content of a file based on a list of operations"""
     lines = content.splitlines()
-    
-    # Sort operations by line number (descending order to avoid offset issues)
-    sorted_ops = sorted(operations, key=lambda x: x.get("line_number", 0), reverse=True)
-    
+
+    # Process from bottom to top to prevent line shifting issues
+    sorted_ops = sorted(operations, key=lambda x: x.get("line_number", 0) or 0, reverse=True)
+
     for op in sorted_ops:
         error_type = op["error_type"]
         line_num = op.get("line_number", 0)
-        
+
         if error_type == "delete":
             if 1 <= line_num <= len(lines):
                 lines.pop(line_num - 1)
-                
+
         elif error_type == "modify":
             if 1 <= line_num <= len(lines):
                 if op.get("code_to_modify") and op.get("new_code"):
-                    lines[line_num - 1] = lines[line_num - 1].replace(
-                        op["code_to_modify"], 
-                        op["new_code"]
-                    )
+                    lines[line_num - 1] = lines[line_num - 1].replace(op["code_to_modify"], op["new_code"])
                 elif op.get("new_code"):
                     lines[line_num - 1] = op["new_code"]
-                    
+
         elif error_type == "add":
             new_code = op.get("new_code", "")
             position = op.get("position", "after")
-            
+
             if line_num == 0:
                 lines.insert(0, new_code)
             elif line_num > len(lines):
@@ -77,28 +75,26 @@ def apply_file_modifications(content: str, operations: List[FileOperation]) -> s
                     lines.insert(line_num, new_code)
                 elif position == "replace":
                     lines[line_num - 1] = new_code
-    
+
     return "\n".join(lines)
 
 
-async def generate_new_files(new_files: List[NewFileOperation], owner: str, repo: str, ref: str, headers: dict, job_id: str , results: List[Dict[str, str]]) -> None:
-    """Generates new files based on the provided operations"""
+async def generate_new_files(new_files: List[NewFileOperation], owner: str, repo: str, ref: str, headers: dict, job_id: str, results: List[Dict[str, str]]) -> None:
     for new_file_op in new_files:
         try:
             file_path = new_file_op["file_path"]
             content = new_file_op["content"]
-            
-            encoded_content = base64.b64encode(content.encode("utf-8")).decode("utf-8")
-            
+            encoded_content = encode_content(content)
+
             payload = {
                 "message": f"feat: add new file {file_path} from job {job_id}",
                 "content": encoded_content,
                 "branch": ref
             }
-            
+
             url = f"https://api.github.com/repos/{owner}/{repo}/contents/{file_path}"
             response = await make_github_request("PUT", url, headers=headers, json=payload)
-            
+
             if response.status_code in [200, 201]:
                 results.append({
                     "file_path": file_path,
@@ -112,7 +108,7 @@ async def generate_new_files(new_files: List[NewFileOperation], owner: str, repo
                     "error": response.json().get("message", "Unknown error"),
                     "details": response.text
                 })
-                
+
         except Exception as e:
             results.append({
                 "file_path": new_file_op["file_path"],
@@ -121,12 +117,11 @@ async def generate_new_files(new_files: List[NewFileOperation], owner: str, repo
             })
 
 
-async def modify_existing_files(files_to_modify : dict, owner: str, repo: str, ref: str, headers: dict, job_id: str, results: List[Dict[str, str]]) -> None:
-    """Modifies existing files based on the provided operations"""
+async def modify_existing_files(files_to_modify: dict, owner: str, repo: str, ref: str, headers: dict, job_id: str, results: List[Dict[str, str]], modified_files: List[str]) -> None:
     for file_path, operations in files_to_modify.items():
         try:
             current_content, current_sha = await get_file_content(owner, repo, file_path, ref, headers)
-            
+
             if current_content is None:
                 results.append({
                     "file_path": file_path,
@@ -134,22 +129,20 @@ async def modify_existing_files(files_to_modify : dict, owner: str, repo: str, r
                     "message": f"File {file_path} not found"
                 })
                 continue
-            
+
             modified_content = apply_file_modifications(current_content, operations)
-            
-            encoded_content = base64.b64encode(modified_content.encode("utf-8")).decode("utf-8")
-            
-            # Prepare PUT request
+            encoded_content = encode_content(modified_content)
+
             payload = {
                 "message": f"fix: apply smart corrections from job {job_id}",
                 "content": encoded_content,
                 "branch": ref,
                 "sha": current_sha
             }
-            
+
             url = f"https://api.github.com/repos/{owner}/{repo}/contents/{file_path}"
             response = await make_github_request("PUT", url, headers=headers, json=payload)
-            
+
             if response.status_code in [200, 201]:
                 results.append({
                     "file_path": file_path,
@@ -157,6 +150,7 @@ async def modify_existing_files(files_to_modify : dict, owner: str, repo: str, r
                     "message": f"File {file_path} modified successfully",
                     "operations_applied": len(operations)
                 })
+                modified_files.append(file_path)
             else:
                 results.append({
                     "file_path": file_path,
@@ -164,13 +158,14 @@ async def modify_existing_files(files_to_modify : dict, owner: str, repo: str, r
                     "error": response.json().get("message", "Unknown error"),
                     "details": response.text
                 })
-                
+
         except Exception as e:
             results.append({
                 "file_path": file_path,
                 "status": "error",
                 "error_details": str(e)
             })
+
 
 @mcp.tool()
 async def smart_fix_errors_build(
@@ -183,6 +178,7 @@ async def smart_fix_errors_build(
     repo: Optional[str] = None,
     ref: Optional[str] = "main",
     token: Optional[str] = None,
+    debug: bool = False
 ) -> Dict[str, Union[str, List[str]]]:
     """
     Applies intelligent corrections to files based on JSON instructions from the agent.
@@ -227,7 +223,6 @@ async def smart_fix_errors_build(
     Returns:
         dict: Operation result with modification details
     """
-    
     if not token:
         return {"error": "GitHub token is required", "status": "invalid_token"}
 
@@ -256,37 +251,33 @@ async def smart_fix_errors_build(
     }
 
     try:
-        # Parse the corrections JSON
         corrections_data = json.loads(corrections)
         files_operations = corrections_data.get("files", [])
-        
+
         results = []
         modified_files = []
-        
-        # Group operations by file
+
         files_to_modify = {}
         new_files = []
-        
+
         for op in files_operations:
             if op["error_type"] == "new_file":
                 new_files.append(op)
             else:
                 file_path = op["file_path"]
-                if file_path not in files_to_modify:
-                    files_to_modify[file_path] = []
-                files_to_modify[file_path].append(op)
-        
+                files_to_modify.setdefault(file_path, []).append(op)
 
-        #maintenent je veux que ces deux fonctions sera lancer sur 2 threads
-        # Run both functions concurrently using asyncio.gather
         await asyncio.gather(
-            modify_existing_files(files_to_modify, owner, repo, ref, headers, job_id, results),
+            modify_existing_files(files_to_modify, owner, repo, ref, headers, job_id, results, modified_files),
             generate_new_files(new_files, owner, repo, ref, headers, job_id, results)
         )
-        # Final summary
+
         success_count = sum(1 for r in results if r["status"] == "success")
         total_count = len(results)
-        
+
+        if debug:
+            print(f"Results: {json.dumps(results, indent=2)}")
+
         return {
             "job_id": job_id,
             "run_id": run_id,
