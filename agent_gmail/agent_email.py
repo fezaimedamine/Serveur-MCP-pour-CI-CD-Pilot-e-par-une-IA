@@ -35,7 +35,7 @@ class GenerateEmailNode:
                 {"role": "user", "content": f"Génère un objet et un corps d'email en JSON avec les clés 'object_mail' et 'email_body' à partir de ces étapes : {self.steps}"}
             ],
             temperature=0.5,
-            text_format=gpt_responce,
+            response_format=gpt_responce,
             max_tokens=5000
         )
         msg = response.choices[0].message.content
@@ -82,14 +82,15 @@ class SendEmailNode:
         return {"status": "email_sent"}
 
 # Noeud 3 : Attente de confirmation
-def check_confirmation(state: State) -> str:
-    print("Vérification de confirmation...")
-    if is_email_confirmed(state["received_email"], state["job_id"]):
-        print(" Confirmation reçue")
-        return "confirmed"
-    else:
-        time.sleep(30)  # Pause entre les checks
-        return "not_confirmed"
+import asyncio
+
+async def check_confirmation(state: State) -> str:
+    max_attempts = 10
+    for attempt in range(max_attempts):
+        if is_email_confirmed(state["received_email"], state["job_id"]):
+            return "confirmed"
+        await asyncio.sleep(10)
+    return "timeout"
 
 # Assemblage LangGraph
 def build_graph():
