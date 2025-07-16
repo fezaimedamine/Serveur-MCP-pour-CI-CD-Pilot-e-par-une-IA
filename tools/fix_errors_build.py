@@ -4,8 +4,6 @@ import json
 from typing import Dict, List, Optional, TypedDict, Union
 from ..main import client, mcp
 from ..shared.github_request import make_github_request
-
-
 class FileOperation(TypedDict):
     error_type: str  # "modify", "delete", "add"
     file_path: str
@@ -267,11 +265,11 @@ async def smart_fix_errors_build(
                 file_path = op["file_path"]
                 files_to_modify.setdefault(file_path, []).append(op)
 
+        # these operations are run concurrently
         await asyncio.gather(
             modify_existing_files(files_to_modify, owner, repo, ref, headers, job_id, results, modified_files),
             generate_new_files(new_files, owner, repo, ref, headers, job_id, results)
         )
-
         success_count = sum(1 for r in results if r["status"] == "success")
         total_count = len(results)
 

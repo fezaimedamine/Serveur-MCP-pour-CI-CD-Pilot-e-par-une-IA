@@ -18,14 +18,38 @@ RETRY_DELAY = 2
 # Patterns d'erreurs pour différents langages
 
 ERROR_PATTERNS = {
+    # Langages Web
     'python': r'File "(.*?)", line (\d+)',
     'javascript': r'at (.*?):(\d+):(\d+)',
     'typescript': r'(?:at (.*?):(\d+):(\d+)|error TS\d+: (.*?) \((\d+),(\d+)\)|.*?\.ts\((\d+),(\d+)\):)',
-    'java': r'at (.*?)\((.*?):(\d+)\)',
+    'html': r'at (.*?\.html):(\d+)',  # erreurs avec trace dans un fichier HTML
+    'css': r'at (.*?\.css):(\d+)',
+    'scss': r'at (.*?\.scss):(\d+)',
+    'php': r'in (.*?\.php) on line (\d+)',
+    
+    # Mobile (React Native, Flutter, Android, iOS)
+    'dart': r'(.*?\.dart):(\d+):(\d+)',  # Flutter
+    'kotlin': r'at (.*?\.kt):(\d+)',     # Android
+    'java': r'at (.*?)\((.*?):(\d+)\)',  # Android/iOS
+    'swift': r'(.*?\.swift):(\d+):(\d+)', # iOS
+    
+    # DevOps / Containers / Infrastructure
+    'dockerfile': r'(Dockerfile)(?::|: line )(\d+)',
+    'yaml': r'(.*?\.ya?ml):(\d+)(?::(\d+))?',  # docker-compose, GitHub Actions, Kubernetes
+    'json': r'(.*?\.json):(\d+)(?::(\d+))?',   # config.json, package.json
+    
+    # CLI / Generic logs
+    'bash': r'(.*?\.sh): line (\d+)',
+    'makefile': r'(Makefile):(\d+)',
+    
+    # Autres langages compilés
     'golang': r'(.*?):(\d+):(\d+):',
     'rust': r'error.*?--> (.*?):(\d+):(\d+)',
+    
+    # Fallback générique
     'generic': r'(error|Error|ERROR).*?in (.*?) at line (\d+)'
 }
+
 
 async def extract_errors_from_logs(content: str, result: dict, owner: str, repo: str, ref: str, headers: dict):
     """Extrait les erreurs des logs avec contexte de code"""
@@ -39,7 +63,8 @@ async def extract_errors_from_logs(content: str, result: dict, owner: str, repo:
                 if language == 'python':
                     file_path = groups[0]
                     line_num = int(groups[1])
-                elif language in ['javascript','typescript', 'java', 'golang', 'rust']:
+                elif language in ['javascript','typescript', 'java', 'golang', 'rust','html','css','scss','php',
+                                  'dart', 'kotlin', 'swift', 'dockerfile', 'yaml', 'json', 'bash', 'makefile', 'golang', 'rust','generic']:
                     file_path = groups[0] if groups[0] else groups[1]
                     line_num = int(groups[1] if groups[1].isdigit() else groups[2])
                 else:
@@ -242,7 +267,6 @@ async def get_logs_and_context(
         result["summary"] = get_summary_errors(content)
         result["errors"] = []
         
-
         # Analyse spécifique selon le type de job
         if job_name:
             job_type = determine_job_type(job_name)
