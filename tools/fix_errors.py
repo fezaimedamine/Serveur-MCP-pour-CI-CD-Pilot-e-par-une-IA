@@ -39,7 +39,6 @@ async def get_file_content(owner: str, repo: str, path: str, ref: str, headers: 
 def apply_file_modifications(content: str, operations: List[FileOperation]) -> str:
     """Modifies the content of a file based on a list of operations"""
     lines = content.splitlines()
-
     # Process from bottom to top to prevent line shifting issues
     sorted_ops = sorted(operations, key=lambda x: x.get("line_number", 0) or 0, reverse=True)
 
@@ -119,7 +118,6 @@ async def modify_existing_files(files_to_modify: dict, owner: str, repo: str, re
     for file_path, operations in files_to_modify.items():
         try:
             current_content, current_sha = await get_file_content(owner, repo, file_path, ref, headers)
-
             if current_content is None:
                 results.append({
                     "file_path": file_path,
@@ -208,9 +206,21 @@ async def smart_fix_errors_build_test(
                 "file_path": "src/new_module.py",
                 "content": "def hello():\n    return 'Hello'"
             }
-            { "type": "missing_env", "var": "DATABASE_URL" },
-            { "type": "missing_dependency", "name": "jest-junit", "manager": "npm" },
-            { "type": "missing_script", "script": "test", "value": "jest --ci" }
+            ,{
+                "error_type": "new_file",
+                "file_path": ".env.example",
+                "content": "DATABASE_URL=\n"
+            },
+            {
+                "error_type": "new_file",
+                "file_path": "package.json",
+                "content": "{\n  \"devDependencies\": {\n    \"jest-junit\": \"*\"\n  }\n}"
+            },
+            {
+                "error_type": "new_file",
+                "file_path": "package.json",
+                "content": "{\n  \"scripts\": {\n    \"test\": \"jest --ci\"\n  }\n}"
+            }
         ]
     }
     
@@ -262,6 +272,8 @@ async def smart_fix_errors_build_test(
         new_files = []
 
         for op in files_operations:
+            if not isinstance(op, dict) or "error_type" not in op:
+                continue 
             if op["error_type"] == "new_file":
                 new_files.append(op)
             else:
