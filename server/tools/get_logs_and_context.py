@@ -6,8 +6,8 @@ from typing import List
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from ..shared.github_request import make_github_request
-from ..main import client
-from ..main import mcp
+from ..server import client
+from ..server import mcp
 
 # Configuration
 MAX_FILE_SIZE = 1024 * 1024  # 1MB
@@ -191,7 +191,7 @@ def get_summary_errors(content: str) -> str:
     """
     try:
         response=client.chat.completions.create(
-            model="gpt-4",
+            model="deepseek/deepseek-chat-v3-0324:free",
             messages=[
                 {"role": "system", "content": "You are a helpful assistant for summerazing logs errors."},
                 {"role": "user", "content": f"Summeraze the following logs for errors and context:\n\n{content}"}

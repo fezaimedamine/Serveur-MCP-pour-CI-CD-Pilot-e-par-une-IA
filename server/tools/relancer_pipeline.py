@@ -1,4 +1,4 @@
-from shared.github_request import make_github_request
+from ..shared.github_request import make_github_request
 async def retrigger_pipeline(
     owner: str,
     repo: str,

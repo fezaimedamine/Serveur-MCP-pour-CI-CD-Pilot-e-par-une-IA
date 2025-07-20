@@ -1,8 +1,8 @@
 
 from typing import Dict, List, Optional
 from ..agent_gmail.agent_email import graph
-from ..main import client
-from ..main import mcp
+from ..server import client
+from ..server import mcp
 
 # Configuration
 MAX_FILE_SIZE = 1024 * 1024  # 1MB

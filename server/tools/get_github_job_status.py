@@ -1,7 +1,7 @@
 import httpx
 import os
 from ..shared.github_request import make_github_request
-from ..main import mcp
+from ..server import mcp
 # Configuration
 MAX_FILE_SIZE = 1024 * 1024  # 1MB
 API_TIMEOUT = 30.0

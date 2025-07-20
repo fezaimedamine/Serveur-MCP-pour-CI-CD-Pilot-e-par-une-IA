@@ -1,9 +1,11 @@
+from dotenv import load_dotenv
 from supabase import create_client, Client
 import os
 
+load_dotenv()
 SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+supabase: Client = create_client("https://supabase.com/dashboard/project/sffklbwzlfvewhjbxael", SUPABASE_KEY)
 
 def insert_confirmation_record(email, job_id, workflow_id, run_id, is_confirmed=False):
     return supabase.table("email_confirmations").insert({

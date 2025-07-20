@@ -2,7 +2,7 @@ import asyncio
 import base64
 import json
 from typing import Dict, List, Optional, TypedDict, Union
-from ..main import client, mcp
+from ..server import client, mcp
 from ..shared.github_request import make_github_request
 class FileOperation(TypedDict):
     error_type: str  # "modify", "delete", "add"
