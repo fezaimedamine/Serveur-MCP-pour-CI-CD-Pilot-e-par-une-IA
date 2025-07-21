@@ -1,7 +1,7 @@
 
 from typing import Dict, List, Optional
-from ..server import client
-from ..server import mcp
+from openai import OpenAI
+from ..shared.llm_client import client
 
 # Configuration
 MAX_FILE_SIZE = 1024 * 1024  # 1MB
@@ -9,7 +9,7 @@ API_TIMEOUT = 30.0
 MAX_RETRIES = 3
 RETRY_DELAY = 2
 
-@mcp.tool()
+
 def definir_etapes_pour_corriger_erreurs(
     errors: List[Dict[str, str]],
     job_type: str,
@@ -52,7 +52,7 @@ def definir_etapes_pour_corriger_erreurs(
         i+=1
         error_description = error.get("error_description", "Erreur non spécifiée")
         response=client.chat.completions.create(
-            model="gpt-4",
+            model="deepseek/deepseek-chat-v3-0324:free",
             messages=[
                 {"role": "system", "content": "You are a helpful assistant for providing steps to fix errors."},
                 {"role": "user", "content": f"Given the error: {error_description}, provide steps to fix it."}

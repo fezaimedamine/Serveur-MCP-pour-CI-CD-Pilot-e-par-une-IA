@@ -1,8 +1,6 @@
 
 from typing import Dict, List, Optional
 from ..agent_gmail.agent_email import graph
-from ..server import client
-from ..server import mcp
 
 # Configuration
 MAX_FILE_SIZE = 1024 * 1024  # 1MB
@@ -11,8 +9,7 @@ MAX_RETRIES = 3
 RETRY_DELAY = 2
 
 
-@mcp.tool()
-def send_steps_and_recieved_conformation(
+def send_steps_and_recieved_confirmation(
     steps: List[Dict[str, str]],
     job_id: Optional[str] = None,
     job_name: Optional[str] = None,

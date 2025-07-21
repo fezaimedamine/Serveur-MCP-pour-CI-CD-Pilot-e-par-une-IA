@@ -2,7 +2,6 @@ import asyncio
 import base64
 import json
 from typing import Dict, List, Optional, TypedDict, Union
-from ..server import client, mcp
 from ..shared.github_request import make_github_request
 class FileOperation(TypedDict):
     error_type: str  # "modify", "delete", "add"
@@ -163,7 +162,7 @@ async def modify_existing_files(files_to_modify: dict, owner: str, repo: str, re
             })
 
 
-@mcp.tool()
+
 async def smart_fix_errors_build_test(
     corrections: str,  # JSON string containing corrections
     confirmation: bool = False,

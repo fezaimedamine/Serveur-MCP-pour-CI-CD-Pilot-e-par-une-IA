@@ -1,7 +1,7 @@
 import httpx
 import os
 from ..shared.github_request import make_github_request
-from ..server import mcp
+
 # Configuration
 MAX_FILE_SIZE = 1024 * 1024  # 1MB
 API_TIMEOUT = 30.0
@@ -33,8 +33,8 @@ def detect_language_from_file(file_path: str) -> str:
     ext = os.path.splitext(file_path)[1].lower()
     return extensions.get(ext, 'generic')
 
-@mcp.tool()
-async def get_github_job_status(
+
+async def get_github_job_statust(
     owner: str,
     repo: str,
     workflow_id: str = None,

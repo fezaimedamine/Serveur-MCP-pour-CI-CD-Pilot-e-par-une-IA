@@ -6,8 +6,8 @@ from typing import List
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from ..shared.github_request import make_github_request
-from ..server import client
-from ..server import mcp
+from openai import OpenAI
+from ..shared.llm_client import client
 
 # Configuration
 MAX_FILE_SIZE = 1024 * 1024  # 1MB
@@ -204,8 +204,8 @@ def get_summary_errors(content: str) -> str:
     except Exception as e:
         return f"Error generating summary: {str(e)}"
 
-@mcp.tool()
-async def get_logs_and_context(
+
+async def get_logs_and_contextt(
     repo: str,
     owner: str,
     run_id: str,

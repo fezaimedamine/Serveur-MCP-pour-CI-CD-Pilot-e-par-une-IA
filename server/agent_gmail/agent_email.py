@@ -3,11 +3,18 @@ from typing import List, Dict, Optional, TypedDict
 from pydantic import BaseModel
 from openai import OpenAI
 import json, time, asyncio
-from gmail_utils import gmail_send_message
-from supabase_utils import insert_confirmation_record, is_email_confirmed
+from .gmail_utils import gmail_send_message
+from .supabase_utils import insert_confirmation_record, is_email_confirmed
 from langgraph.graph import StateGraph, START, END
 
-from ..server import client
+from openai import OpenAI
+from dotenv import load_dotenv
+import os
+load_dotenv()
+api_key = os.getenv("OPENAI_API_KEY")
+if not api_key:
+    raise ValueError("OPENAI_API_KEY environment variable not set")
+client = OpenAI(api_key=api_key)
 
 # État global partagé entre les noeuds
 class State(TypedDict, total=False):
