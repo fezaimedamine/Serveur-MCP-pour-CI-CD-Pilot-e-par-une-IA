@@ -31,7 +31,7 @@ async def make_github_request(method: str, url: str, headers: dict, **kwargs) ->
     async with httpx.AsyncClient(timeout=API_TIMEOUT) as client:
         for attempt in range(MAX_RETRIES):
             try:
-                response = await client.request(method, url, headers=headers, **kwargs)
+                response = await client.request(method, url, headers=headers, follow_redirects=True, **kwargs)
                 response.raise_for_status()
                 return response
             except httpx.TimeoutException:

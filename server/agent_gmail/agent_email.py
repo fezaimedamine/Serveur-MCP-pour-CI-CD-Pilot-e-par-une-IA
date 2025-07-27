@@ -14,7 +14,7 @@ load_dotenv()
 api_key = os.getenv("OPENAI_API_KEY")
 if not api_key:
     raise ValueError("OPENAI_API_KEY environment variable not set")
-client = OpenAI(api_key=api_key)
+client = OpenAI(api_key=api_key,base_url="https://openrouter.ai/api/v1")
 
 # État global partagé entre les noeuds
 class State(TypedDict, total=False):
@@ -131,3 +131,4 @@ def build_graph():
     return builder.compile()
 
 graph = build_graph()
+

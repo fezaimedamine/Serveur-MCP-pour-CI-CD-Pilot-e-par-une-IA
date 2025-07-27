@@ -1,0 +1,22 @@
+Starting MCP inspector...
+⚙️ Proxy server listening on localhost:6277
+🔑 Session token: bd4aa0747bdf488fbcd9321b3e34d233a173374571c455b192e2e052422e8b50
+   Use this token to authenticate requests or set DANGEROUSLY_OMIT_AUTH=true to disable auth  
+
+🚀 MCP Inspector is up and running at:
+   http://localhost:6274/?MCP_PROXY_AUTH_TOKEN=bd4aa0747bdf488fbcd9321b3e34d233a173374571c455b192e2e052422e8b50
+
+
+   uv run mcp dev server/server.py
+
+
+   token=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
+
+   curl -H "Authorization: token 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" \
+     https://api.github.com/repos/fezaimedamine/cryptoRealtime/actions/workflows
+
+curl -H "Authorization: token GITHUB_TOKEN" \
+     https://api.github.com/repos/fezaimedamine/cryptoRealtime/workflows/153150625/runs
+
+curl -H "Authorization: token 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" \
+     https://api.github.com/repos/fezaimedamine/cryptoRealtime/actions/workflows/153150625/runs

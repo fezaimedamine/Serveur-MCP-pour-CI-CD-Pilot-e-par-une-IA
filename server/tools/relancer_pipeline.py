@@ -7,8 +7,26 @@ async def retrigger_pipeline(
     token: str = None
 ):
     """
-    Relance un pipeline GitHub Actions pour un dépôt donné.
+    Asynchronously retriggers a GitHub Actions workflow for a given repository.
+
+    This function is useful for restarting a pipeline (workflow) after changes have been made 
+    to the code or workflow configuration. It dispatches a GitHub Actions workflow run 
+    using the GitHub REST API.
+
+    Args:
+        owner (str): The owner (username or organization) of the GitHub repository.
+        repo (str): The name of the repository.
+        workflow_id (str, optional): The ID or filename of the workflow to be triggered (e.g., 'ci.yml').
+        ref (str, optional): The Git reference (e.g., branch name like 'main' or 'develop') to run the workflow on.
+        token (str, optional): A GitHub personal access token (PAT) with appropriate permissions 
+            to authorize the request (usually with `workflow` scope).
+
+    Returns:
+        dict: A dictionary containing the result of the operation:
+            - On success: message, status, workflow_id, ref, and response content.
+            - On failure: error message, status, workflow_id, ref, and response content.
     """
+
     url = f"https://api.github.com/repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches"
     
     if not token:

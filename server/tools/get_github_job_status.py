@@ -44,19 +44,19 @@ async def get_github_job_statust(
     token: str = None
 ) -> dict:
     """
-    Récupère le statut d'un job de pipeline GitHub Actions.
+    Retrieves the status of a GitHub Actions pipeline job.
 
     Args:
-        owner: Propriétaire du dépôt
-        repo: Nom du dépôt
-        workflow_id: ID du workflow (optionnel)
-        run_id: ID du run (optionnel)
-        job_id: ID du job (requis)
-        job_name: Nom du job (optionnel)
-        token: Token d'accès GitHub
+    owner: Repository owner
+    repo: Repository name
+    workflow_id: Workflow ID (optional)
+    run_id: Run ID (optional)
+    job_id: Job ID (required)
+    job_name: Job name (optional)
+    token: GitHub access token
 
     Returns:
-        dict: Informations détaillées du job
+    dict: Detailed job information
     """
     if not token:
         return {"error": "GitHub token is required", "status": "invalid_token"}
