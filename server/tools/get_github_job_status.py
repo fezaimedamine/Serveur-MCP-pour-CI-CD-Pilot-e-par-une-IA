@@ -40,7 +40,6 @@ async def get_github_job_statust(
     workflow_id: str = None,
     run_id: str = None,
     job_id: str = None,
-    job_name: str = None,
     token: str = None
 ) -> dict:
     """

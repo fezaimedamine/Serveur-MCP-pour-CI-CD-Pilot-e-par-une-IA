@@ -23,7 +23,8 @@ WORKFLOW_ID = "153150625"
 RUN_ID = "16539576469"
 JOB_ID = "46778875209"
 JOB_NAME = "test"
-
+SEND_EMAIL="fezaimohamedelamine@gmail.com"
+RECEIVED_EMAIL="fezaimohamedelamine@gmail.com"
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN_DEV" if DEV_MODE else "GITHUB_TOKEN_PROD")
 GITHUB_TOKEN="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"
@@ -63,12 +64,6 @@ async def main():
         llm,
         tools
     )
-    # Données factices pour test ou récupérer dynamiquement via MCP
-    job_status = {
-        "state": "failure",
-        "errors": ["ModuleNotFoundError: No module named 'requests'"],
-        "mock_data": True
-    }
 
     gh_params = {
         "owner": OWNER,
@@ -77,6 +72,8 @@ async def main():
         "run_id": RUN_ID,
         "job_id": JOB_ID,
         "job_name": JOB_NAME,
+        "send_email": SEND_EMAIL,
+        "received_email": RECEIVED_EMAIL,
         "token": GITHUB_TOKEN if DEV_MODE else GITHUB_TOKEN
     }
 
@@ -85,17 +82,29 @@ async def main():
         {
             "role": "system",
             "content": (
-                "Vous êtes un assistant CI/CD pour corriger des erreurs sur GitHub Actions.\n"
-                "1. Analysez les erreurs ci-dessous.\n"
-                "2. Choisissez UN outil disponible ou 'stop'.\n"
-                "3. Répondez uniquement avec le nom de l'outil sans explication."
+                "You are a CI/CD assistant agent that helps debug and fix GitHub Actions pipeline errors using a set of intelligent tools.\n\n"
+                "Your role is to:\n"
+                "1. Carefully analyze the user's input, which may include job status, logs, or metadata.\n"
+                "2. Select the **most appropriate tool** from the list below (or reply with 'stop' if no further action is needed).\n"
+                "3. **Do not explain or summarize. Just reply with the tool name only.**\n\n"
+                "Available tools:\n"
+                "- retrigger_pipeline: Relaunches a GitHub Actions workflow.\n"
+                "- send_steps_and_recieved_confirmation: Sends proposed fix steps to the user and waits for approval.\n"
+                "- fetch_repo_metadata: Retrieves metadata about the GitHub repository.\n"
+                "- extract_errors_from_logs: Parses logs to extract and summarize error messages.\n"
+                "- get_github_job_statust: Retrieves the current status of a GitHub Actions job.\n"
+                "- generate_ci_cd_pipeline: Creates or updates a GitHub Actions pipeline configuration.\n"
+                "- fix_errors: Automatically modifies the pipeline or code to fix detected issues.\n"
+                "- definir_etapes_pour_corriger_erreurs: Proposes high-level steps needed to fix the identified errors.\n\n"
+                "Reply ONLY with the tool name (like 'fix_errors') or 'stop'."
             )
         },
         {
             "role": "user",
             "content": f"{gh_params}"
         }
-    ]
+        ]
+
 
     # Lancement de l'agent
     try:

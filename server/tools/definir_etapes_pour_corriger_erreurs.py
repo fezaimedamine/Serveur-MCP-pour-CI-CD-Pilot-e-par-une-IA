@@ -19,7 +19,6 @@ def definir_etapes_pour_corriger_erreurs(
 
     Returns:
         List[Dict[str, str]]: A list of dictionaries where each contains:
-            - error_num (int): The error number (1-based index).
             - steps (str): Recommended steps to fix the corresponding error.
     """
     if not errors:
@@ -42,13 +41,13 @@ def definir_etapes_pour_corriger_erreurs(
             )
 
             steps.append({
-                "error_num": i,
+                "error_num": str(i),
                 "steps": response.choices[0].message.content.strip()
             })
 
         except Exception as e:
             steps.append({
-                "error_num": i,
+                "error_num": str(i),
                 "steps": f"Erreur lors de la génération des étapes: {str(e)}"
             })
 
