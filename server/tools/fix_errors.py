@@ -178,7 +178,7 @@ async def smart_fix_errors_build_test(
     """
     Applies intelligent corrections to files based on JSON instructions from the agent.
     
-    Expected JSON format for corrections:
+    Expected JSON format (give this json on str) for corrections:
     {
         "files": [
             {
@@ -225,7 +225,6 @@ async def smart_fix_errors_build_test(
     
     Args:
         corrections (str): JSON containing corrections to apply
-        confirmation (bool): If true, applies the corrections
         job_id, run_id, workflow_id: Job identifiers
         owner, repo, ref: GitHub repository information
         token (str): GitHub authentication token
@@ -242,7 +241,7 @@ async def smart_fix_errors_build_test(
     if not job_id or not run_id or not workflow_id:
         return {"error": "Job ID, Run ID, and Workflow ID are required", "status": "missing_parameters"}
 
-    if not confirmation:
+    """#if not confirmation:
         return {
             "job_id": job_id,
             "run_id": run_id,
@@ -253,7 +252,7 @@ async def smart_fix_errors_build_test(
             "status": "pending",
             "message": "Corrections awaiting confirmation",
             "preview": "Use confirmation=True to apply modifications"
-        }
+        }"""
 
     headers = {
         "Authorization": f"Bearer {token}",
@@ -301,7 +300,7 @@ async def smart_fix_errors_build_test(
             "status": "completed",
             "summary": f"{success_count}/{total_count} operations successful",
             "modified_files": modified_files,
-            "detailed_results": results
+            "detailed_results": json.dumps(results)
         }
 
     except json.JSONDecodeError as e:

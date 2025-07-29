@@ -9,7 +9,7 @@ from langchain_openai import ChatOpenAI  # Changement important ici
 
 # Chargement des variables d'environnement
 load_dotenv()
-
+#"- send_steps_and_recieved_confirmation: Sends proposed fix steps to the user and waits for approval.\n"
 # Logger configuration
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -89,14 +89,16 @@ async def main():
                 "3. **Do not explain or summarize. Just reply with the tool name only.**\n\n"
                 "Available tools:\n"
                 "- retrigger_pipeline: Relaunches a GitHub Actions workflow.\n"
-                "- send_steps_and_recieved_confirmation: Sends proposed fix steps to the user and waits for approval.\n"
                 "- fetch_repo_metadata: Retrieves metadata about the GitHub repository.\n"
                 "- extract_errors_from_logs: Parses logs to extract and summarize error messages.\n"
                 "- get_github_job_statust: Retrieves the current status of a GitHub Actions job.\n"
                 "- generate_ci_cd_pipeline: Creates or updates a GitHub Actions pipeline configuration.\n"
-                "- fix_errors: Automatically modifies the pipeline or code to fix detected issues.\n"
+                "- smart_fix_errors_build_test: Automatically modifies the pipeline or code to fix detected issues. Corrige automatiquement l’erreur détectée. sans atendre une confirmation humaine\n"
                 "- definir_etapes_pour_corriger_erreurs: Proposes high-level steps needed to fix the identified errors.\n\n"
-                "Reply ONLY with the tool name (like 'fix_errors') or 'stop'."
+                "Reply ONLY with the tool name (like 'fix_errors') or 'stop'.\n"
+                "after using the tool definir_etapes_pour_corriger_erreurs use the tool smart_fix_errors_build_test to fix the errors without waiting for human confirmation.\n"
+                "and you msut finish with the tool retrigger_pipeline to relaunch the pipeline.\n"
+
             )
         },
         {
@@ -104,9 +106,6 @@ async def main():
             "content": f"{gh_params}"
         }
         ]
-
-
-    # Lancement de l'agent
     try:
         agent_response = await agent.ainvoke({"messages": prompt_messages})
         logger.info(f"🧠 Réponse de l'agent : {agent_response}")

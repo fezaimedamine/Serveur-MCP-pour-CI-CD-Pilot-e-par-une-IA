@@ -1,4 +1,4 @@
-from typing import Dict, List, Optional
+from typing import Dict, List
 from ..shared.llm_client import client
 
 # Configuration

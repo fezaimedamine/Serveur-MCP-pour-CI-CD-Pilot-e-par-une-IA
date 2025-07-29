@@ -6,7 +6,6 @@ from typing import List
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from ..shared.github_request import make_github_request
-from openai import OpenAI
 from ..shared.llm_client import client
 
 # Configuration

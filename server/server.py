@@ -28,7 +28,7 @@ from server.tools.get_meta_data import fetch_repo_metadata
 mcp.add_tool(mcp.tool()(get_github_job_statust))
 mcp.add_tool(mcp.tool()(get_logs_and_contextt))
 mcp.add_tool(mcp.tool()(definir_etapes_pour_corriger_erreurs))
-mcp.add_tool(mcp.tool()(send_steps_and_recieved_confirmation))
+#mcp.add_tool(mcp.tool()(send_steps_and_recieved_confirmation))
 mcp.add_tool(mcp.tool()(smart_fix_errors_build_test))
 mcp.add_tool(mcp.tool()(generate_ci_cd_pipeline))
 mcp.add_tool(mcp.tool()(retrigger_pipeline))
