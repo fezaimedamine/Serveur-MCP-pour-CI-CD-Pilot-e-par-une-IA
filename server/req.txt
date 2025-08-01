@@ -9,3 +9,4 @@ openai==1.30.1
 pydantic==2.6.4
 typing-extensions==4.11.0
 python-dotenv==1.0.1
+redis

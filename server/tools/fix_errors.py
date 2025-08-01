@@ -1,7 +1,7 @@
 import asyncio
 import base64
 import json
-from typing import Dict, List, Optional, TypedDict, Union
+from typing import Dict, List, Optional, TypedDict, Union, Any
 from ..shared.github_request import make_github_request
 class FileOperation(TypedDict):
     error_type: str  # "modify", "delete", "add"
@@ -35,44 +35,79 @@ async def get_file_content(owner: str, repo: str, path: str, ref: str, headers: 
     return None, None
 
 
-def apply_file_modifications(content: str, operations: List[FileOperation]) -> str:
-    """Modifies the content of a file based on a list of operations"""
+def apply_file_modifications(content: str, operations: List[Dict[str, Any]]) -> str:
+    """Modifies the content of a file based on a list of operations with YAML support"""
     lines = content.splitlines()
-    # Process from bottom to top to prevent line shifting issues
-    sorted_ops = sorted(operations, key=lambda x: x.get("line_number", 0) or 0, reverse=True)
+    
+    # Validate and pre-process operations
+    validated_ops = []
+    for op in operations:
+        try:
+            # Ensure line_number is either None or positive integer
+            line_num = op.get("line_number")
+            if line_num is not None:
+                line_num = int(line_num)
+                if line_num < 0:
+                    continue  # Skip invalid line numbers
+            validated_op = {
+                "error_type": op["error_type"],
+                "line_number": line_num,
+                "code_to_modify": op.get("code_to_modify"),
+                "new_code": op.get("new_code", ""),
+                "position": op.get("position", "after").lower()
+            }
+            validated_ops.append(validated_op)
+        except (ValueError, KeyError):
+            continue  # Skip malformed operations
+
+    # Sort operations safely
+    sorted_ops = sorted(
+        validated_ops,
+        key=lambda x: x["line_number"] if x["line_number"] is not None else float('inf'),
+        reverse=True
+    )
 
     for op in sorted_ops:
         error_type = op["error_type"]
-        line_num = op.get("line_number", 0)
+        line_num = op["line_number"]
 
-        if error_type == "delete":
-            if 1 <= line_num <= len(lines):
-                lines.pop(line_num - 1)
+        try:
+            if error_type == "delete":
+                if line_num is not None and 1 <= line_num <= len(lines):
+                    lines.pop(line_num - 1)
 
-        elif error_type == "modify":
-            if 1 <= line_num <= len(lines):
-                if op.get("code_to_modify") and op.get("new_code"):
-                    lines[line_num - 1] = lines[line_num - 1].replace(op["code_to_modify"], op["new_code"])
-                elif op.get("new_code"):
-                    lines[line_num - 1] = op["new_code"]
+            elif error_type == "modify":
+                if line_num is not None and 1 <= line_num <= len(lines):
+                    current_line = lines[line_num - 1]
+                    if op["code_to_modify"] and op["code_to_modify"] in current_line:
+                        lines[line_num - 1] = current_line.replace(
+                            op["code_to_modify"], 
+                            op["new_code"]
+                        )
+                    else:
+                        lines[line_num - 1] = op["new_code"]
 
-        elif error_type == "add":
-            new_code = op.get("new_code", "")
-            position = op.get("position", "after")
+            elif error_type == "add":
+                new_code = op["new_code"]
+                if line_num is None:
+                    lines.append(new_code)
+                elif line_num <= 0:
+                    lines.insert(0, new_code)
+                elif line_num > len(lines):
+                    lines.append(new_code)
+                else:
+                    if op["position"] == "before":
+                        lines.insert(line_num - 1, new_code)
+                    elif op["position"] == "after":
+                        lines.insert(line_num, new_code)
+                    elif op["position"] == "replace":
+                        lines[line_num - 1] = new_code
 
-            if line_num == 0:
-                lines.insert(0, new_code)
-            elif line_num > len(lines):
-                lines.append(new_code)
-            else:
-                if position == "before":
-                    lines.insert(line_num - 1, new_code)
-                elif position == "after":
-                    lines.insert(line_num, new_code)
-                elif position == "replace":
-                    lines[line_num - 1] = new_code
+        except (IndexError, TypeError):
+            continue  # Skip operations that fail during execution
 
-    return "\n".join(lines)
+    # Preserve YAML formatting (keep empty lines if they existed)
+    return "\n".join(lines) + ("\n" if content.endswith("\n") else "")
 
 
 async def generate_new_files(new_files: List[NewFileOperation], owner: str, repo: str, ref: str, headers: dict, job_id: str, results: List[Dict[str, str]]) -> None:

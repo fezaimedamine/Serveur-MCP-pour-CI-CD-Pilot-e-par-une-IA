@@ -192,8 +192,10 @@ def get_summary_errors(content: str) -> str:
         response=client.chat.completions.create(
             model="deepseek/deepseek-chat-v3-0324:free",
             messages=[
-                {"role": "system", "content": "You are a helpful assistant for summerazing logs errors."},
-                {"role": "user", "content": f"Summeraze the following logs for errors and context:\n\n{content}"}
+                {"role": "system", "content": "You are a helpful assistant for summerazing logs errors and return :"
+                "1. Error descriptions with exact technical details"
+                "2. Full file paths mentioned in errors"},
+                {"role": "user", "content": f"Summeraze the following logs for errors and context:\n\n{content} and give the exact name of files in logs is equal to ci_cd.yaml"}
             ],
             max_tokens=1500,
             temperature=0.5

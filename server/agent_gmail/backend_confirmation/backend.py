@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fast_api import FastAPI, HTTPException
 from pydantic import BaseModel
 from ..supabase_utils import insert_confirmation_record
 app = FastAPI()

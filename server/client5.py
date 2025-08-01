@@ -27,14 +27,14 @@ SEND_EMAIL="fezaimohamedelamine@gmail.com"
 RECEIVED_EMAIL="fezaimohamedelamine@gmail.com"
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN_DEV" if DEV_MODE else "GITHUB_TOKEN_PROD")
-GITHUB_TOKEN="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"
+GITHUB_TOKEN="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"
 # Vérification de configuration
 if not OPENAI_API_KEY:
     raise ValueError("Clé API OpenAI manquante")
 if not GITHUB_TOKEN and not DEV_MODE:
     raise ValueError("Token GitHub requis en production")
 
-async def agent_ci_cd(owner, repo, workflow_id, run_id, job_id, job_name, send_email, token , user_message):
+async def agent_ci_cd(owner, repo, workflow_id, run_id, job_id, job_name, send_email, token , user_message, reponse=None, confirmed=False):
     # Configuration du client MCP
     client = MultiServerMCPClient({
         "ci_cd_server": {
@@ -74,38 +74,52 @@ async def agent_ci_cd(owner, repo, workflow_id, run_id, job_id, job_name, send_e
         "job_name": job_name,
         "send_email": send_email,
         "received_email": RECEIVED_EMAIL,
-        "token": GITHUB_TOKEN if DEV_MODE else GITHUB_TOKEN,
+        "token": token,
         "user_message": user_message
     }
 
     # Création du prompt LLM
-    prompt_messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are a CI/CD assistant agent that helps debug and fix GitHub Actions pipeline errors using a set of intelligent tools.\n\n"
-                "Your role is to:\n"
-                "1. Carefully analyze the user's input, which may include job status, logs, or metadata.\n"
-                "2. Select the **most appropriate tool** from the list below (or reply with 'stop' if no further action is needed).\n"
-                "3. **Do not explain or summarize. Just reply with the tool name only.**\n\n"
-                "Available tools:\n"
-                "- retrigger_pipeline: Relaunches a GitHub Actions workflow.\n"
-                "- fetch_repo_metadata: Retrieves metadata about the GitHub repository.\n"
-                "- extract_errors_from_logs: Parses logs to extract and summarize error messages.\n"
-                "- get_github_job_statust: Retrieves the current status of a GitHub Actions job.\n"
-                "- generate_ci_cd_pipeline: Creates or updates a GitHub Actions pipeline configuration.\n"
-                "- smart_fix_errors_build_test: Automatically modifies the pipeline or code to fix detected issues. Corrige automatiquement l’erreur détectée. sans atendre une confirmation humaine\n"
-                "- definir_etapes_pour_corriger_erreurs: Proposes high-level steps needed to fix the identified errors.\n\n"
-                "Reply ONLY with the tool name (like 'fix_errors') or 'stop'.\n"
-                "after using the tool definir_etapes_pour_corriger_erreurs use the tool smart_fix_errors_build_test to fix the errors without waiting for human confirmation.\n"
-                "and you msut finish with the tool retrigger_pipeline to relaunch the pipeline.\n"
+    if not confirmed:
+        prompt_messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You are a CI/CD assistant agent that helps debug and fix GitHub Actions pipeline errors using a set of intelligent tools.\n\n"
+                    "Your role is to:\n"
+                    "1. Carefully analyze the user's input, which may include job ,workflow , logs, or metadata.\n"
+                    "2. Select the **most appropriate tool** from the list below (or reply with 'stop' if no further action is needed).\n"
+                    "3. **Do not explain or summarize. Just reply with the tool name only.**\n\n"
+                    "Available tools:\n"
+                    "- retrigger_pipeline: Relaunches a GitHub Actions workflow.\n"
+                    "- fetch_repo_metadata: Retrieves metadata about the GitHub repository.\n"
+                    "- extract_errors_from_logs: Parses logs to extract and summarize error messages.\n"
+                    "- get_github_job_statust: Retrieves the current status of a GitHub Actions job.\n"
+                    "- generate_ci_cd_pipeline: Creates or updates a GitHub Actions pipeline configuration.\n"
+                    "- smart_fix_errors_build_test: Automatically modifies the pipeline or code to fix detected issues. Corrige automatiquement l’erreur détectée. sans atendre une confirmation humaine\n"
+                    "- definir_etapes_pour_corriger_erreurs: Proposes high-level steps needed to fix the identified errors.\n\n"
+                    "Reply ONLY with the tool name (like 'fix_errors') or 'stop'.\n"
+                    "after using the tool definir_etapes_pour_corriger_erreurs use the tool you need the confirmation of user to continue with smart_fix_errors_build_test to fix the errors .\n"
+                    "and you msut use the tool retrigger_pipeline to relaunch the pipeline after tool smart_fix_errors .\n"
 
-            )
-        },
-        {
-            "role": "user",
-            "content": f"{gh_params}"
-        }
+                )
+            },
+            {
+                "role": "user",
+                "content": f"{gh_params}"
+            }
+            ]
+    else:
+        # Si confirmé, on utilise les étapes proposées
+        gh_params["user_message"] = "I confirm the steps proposed by the agent"
+        prompt_messages = [
+            {
+                "role": "history",
+                "content": reponse
+            },
+            {
+                "role": "user",
+                "content": f"{gh_params}"
+            }
         ]
     try:
         agent_response = await agent.ainvoke({"messages": prompt_messages})

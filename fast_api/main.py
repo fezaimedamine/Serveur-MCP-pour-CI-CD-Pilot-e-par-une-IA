@@ -14,11 +14,10 @@ app.add_middleware(
 )
 
 app.include_router(ci_cd_router, prefix="/api/v1/ci-cd", tags=["CI/CD"])
-
 @app.get("/")
 async def root():
     return {"message": "CI/CD Server API"}
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(".fastapi.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("fast_api.main:app", host="0.0.0.0", port=8002, reload=True)
